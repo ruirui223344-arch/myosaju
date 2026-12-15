@@ -49,27 +49,37 @@ window.Health = (() => {
       return { level: 'ok', red, none, notes, items: ids.slice(0, 5) };
     }
 
-    function link(id, config) {
-      const own = config.partnerLinks?.[id];
-      if (isCoupang(own)) return { url: new URL(own).href, partner: true };
+    /* 설정값은 링크 하나이거나 [[버튼 이름, 링크, 나이?], ...]. months 를 주면 나이에 맞는 것만 남긴다 */
+    function links(id, config, months) {
+      const own = config.partnerLinks?.[id], age = months === undefined ? '' : months < 12 ? 'young' : 'adult';
+      return (Array.isArray(own) ? own : [['', own]]).filter(([, url, only]) => isCoupang(url) && (!only || !age || only === age))
+        .map(([name, url]) => ({ name, url: new URL(url).href }));
+    }
+    function link(id, config, months) {
+      const own = links(id, config, months)[0];
+      if (own) return { url: own.url, partner: true };
       return { url: 'https://www.coupang.com/np/search?q=' + encodeURIComponent(PRODUCTS[id].q), partner: false };
     }
     /* 받아 둔 실제 상품(www/js/products.js, npm run products로 생성)이 있으면 그것을, 없으면 링크 하나를 준다.
      * catalog: { fetchedAt, items: { [상품id]: [{ name, image, url, rocket }] } } */
-    function offers(id, config, catalog) {
+    function offers(id, config, catalog, months) {
       const list = (catalog?.items?.[id] || []).filter(p =>
         p && typeof p.name === 'string' && p.name.trim() && isCoupang(p.url) && /^products\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(p.image),
       ).slice(0, 3).map(p => ({ name: p.name.trim().slice(0, 80), image: p.image, url: p.url, rocket: p.rocket === true }));
-      return list.length ? { products: list, partner: true } : { products: [], ...link(id, config) };
+      return list.length ? { products: list, partner: true } : { products: [], links: links(id, config, months), ...link(id, config, months) };
     }
-    return { RED, SIGNS, BODY, PRODUCTS, TRAITS, CARE, MAX_KG: D.maxKg, URGENT: D.urgent, FINAL: D.final, care, weightChange, evaluate, link, offers };
+    /* 건강 체크와 상관없이 보여 주는 용품. 직접 넣은 링크나 받아 둔 상품이 있을 때만. 먹는 것(diet)은 한 살 전이거나 병원 관리 중이면 뺀다 */
+    function extras(config, catalog, { months, vet }) {
+      return D.extra.filter(id => !(PRODUCTS[id].diet && (months < 12 || vet)) && offers(id, config, catalog, months).partner);
+    }
+    return { RED, SIGNS, BODY, PRODUCTS, TRAITS, CARE, MAX_KG: D.maxKg, URGENT: D.urgent, FINAL: D.final, care, weightChange, evaluate, link, offers, extras };
   }
 
   const BODY = [['ok', '갈비뼈가 살짝 만져져요'], ['over', '갈비뼈를 찾기 어려워요'], ['thin', '뼈가 도드라져 보여요']];
 
   /* ── 고양이 ── */
   const cat = make({
-    maxKg: 20, wet: 'wetfood', fallback: 'scratcher', diet: ['feeder', 'wand'],
+    maxKg: 20, wet: 'wetfood', extra: ['scratcher', 'laundry'], fallback: 'scratcher', diet: ['feeder', 'wand'],
     urgent: '소변이 막히거나 숨쉬기 힘든 상태는 빠르게 위험해질 수 있어요. 밤이라면 24시 동물병원을 찾아 주세요.',
     final: '영양제는 한 번에 한 가지만, 표시된 급여량으로 시작하세요. 종합비타민과 타우린은 완전사료를 먹는다면 보통 따로 필요하지 않아요.',
     RED: [
@@ -103,9 +113,10 @@ window.Health = (() => {
       brush: { name: '빗질용 브러시', q: '고양이 브러쉬 빗', why: '죽은 털을 먼저 걷어 내면 삼키는 털이 줄어요.', pick: '털 길이에 맞고 끝이 둥근 제품.' },
       dental: { name: '고양이 칫솔·치약', q: '고양이 칫솔 치약', why: '치석 예방의 기본은 양치예요.', pick: '고양이 전용 치약만. 사람 치약은 쓰면 안 돼요.' },
       feeder: { name: '퍼즐 급식기', q: '고양이 퍼즐 급식기', why: '천천히 먹으면서 움직임도 늘려요.', pick: '쉬운 난이도부터 시작하고 하루 급여량은 그대로.' },
-      wand: { name: '낚싯대 장난감', q: '고양이 낚시대 장난감', why: '짧고 자주 하는 사냥놀이에 좋아요.', pick: '끈이 튼튼한 제품. 놀이 후에는 꼭 치워 두세요.' },
+      wand: { name: '고양이 장난감', q: '고양이 낚시대 장난감', why: '짧고 자주 하는 사냥놀이에 좋아요.', pick: '삼킬 만한 작은 부품이 없는 제품. 끈이 달린 장난감은 놀이 후에 꼭 치워 두세요.' },
       steps: { name: '반려묘 계단', q: '고양이 계단 스텝', why: '높은 곳을 편하게 오르내리게 도와요.', pick: '미끄럽지 않고 폭이 넓은 제품.' },
       scratcher: { name: '스크래처', q: '고양이 스크래처', why: '긁기는 모든 고양이에게 필요한 본능이에요.', pick: '몸을 쭉 뻗을 길이에, 흔들리지 않는 제품.' },
+      laundry: { name: '펫 세탁세제·섬유유연제', q: '펫 세탁세제 섬유유연제', why: '담요, 방석, 옷에 밴 털과 냄새를 관리할 때 써요.', pick: '향이 약한 제품을 정량만 쓰고 충분히 헹궈 주세요. 세제와 유연제는 아이가 핥지 못하는 곳에 두세요.' },
     },
     BY_SIGN: {
       coat: ['omega3', 'brush'], hair: ['brush', 'hairball'], stool: ['probiotic'], water: ['fountain', 'wetfood'],
@@ -169,7 +180,7 @@ window.Health = (() => {
 
   /* ── 강아지 ── 상품 id는 고양이와 겹치지 않게 d로 시작한다 */
   const dog = make({
-    maxKg: 90, wet: 'dwet', fallback: 'dnose', diet: ['dslow', 'dnose'],
+    maxKg: 90, wet: 'dwet', extra: ['dfood', 'dlaundry'], fallback: 'dnose', diet: ['dslow', 'dnose'],
     urgent: '숨쉬기 힘들거나, 배가 부풀며 헛구역질하거나, 독성 음식을 먹은 경우는 몇 시간 안에 위험해질 수 있어요. 밤이라면 24시 동물병원을 찾아 주세요.',
     final: '영양제는 한 번에 한 가지만, 몸무게에 맞는 급여량으로 시작하세요. 완전사료를 먹는다면 종합비타민은 보통 따로 필요하지 않아요.',
     RED: [
@@ -211,6 +222,8 @@ window.Health = (() => {
       dbrush: { name: '슬리커 브러시', q: '강아지 슬리커 브러쉬', why: '죽은 털과 엉킴을 풀어 피부를 숨 쉬게 해요.', pick: '털 길이에 맞고 끝이 둥근 핀. 곱슬 털은 일자 빗을 함께 쓰세요.' },
       dshampoo: { name: '저자극 강아지 샴푸', q: '강아지 저자극 샴푸', why: '피부가 예민한 아이의 목욕에 써요.', pick: '반려견 전용, 향이 약한 제품. 사람 샴푸는 피부를 상하게 해요.' },
       dear: { name: '강아지 귀 세정제', q: '강아지 귀세정제', why: '귀 안을 깨끗하게 유지해요.', pick: '면봉을 깊이 넣지 말고 겉만 닦아요. 냄새, 진물, 붉은 기가 있으면 병원이 먼저예요.' },
+      dfood: { name: '강아지 기능성 사료', diet: 1, q: '강아지 기능성 사료', why: '관절, 피부, 체중처럼 챙기고 싶은 점에 맞춰 나온 사료예요.', pick: "'완전사료' 표시와 대상 나이를 확인하고, 일주일쯤 기존 사료와 섞어 바꿔 주세요. 치료용 처방식을 대신하진 못해요." },
+      dlaundry: { name: '펫 세탁세제·섬유유연제', q: '펫 세탁세제 섬유유연제', why: '담요, 방석, 옷에 밴 털과 냄새를 관리할 때 써요.', pick: '향이 약한 제품을 정량만 쓰고 충분히 헹궈 주세요. 세제와 유연제는 아이가 핥지 못하는 곳에 두세요.' },
     },
     BY_SIGN: {
       coat: ['domega3', 'dshampoo', 'dbrush'], tear: ['dtear'], stool: ['dprobiotic'], teeth: ['ddental', 'dchew'],
