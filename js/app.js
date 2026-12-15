@@ -286,7 +286,7 @@ ${c.tips.length ? `<h3>함께 알아 두세요</h3><ul class="tips">${c.tips.map
     const box = (n, list, sel) => list.map(([k, t]) => `<label class="pick"><input type="checkbox" name="${n}" value="${k}" ${sel?.includes(k) ? 'checked' : ''}><span>${t}</span></label>`).join('');
     const life = H.care(S.traits, { months: mo, body: h?.body, signs: h?.signs }), loss = H.weightChange(S.weights)?.level === 'vet';
     const r = h && H.evaluate({ ...h, months: mo, traits: S.traits, loss });
-    return `<section class="panel adTop">${adHtml()}</section><section class="panel yellow"><p>사주로 본 재미 체질</p><h1>${b[0]}</h1><p class="lead">${b[1]}</p><ul class="tips">${b[2].map(t => `<li>${t}</li>`).join('')}</ul></section>
+    return `${weightHtml()}<section class="panel adTop">${adHtml()}</section><section class="panel yellow"><p>사주로 본 재미 체질</p><h1>${b[0]}</h1><p class="lead">${b[1]}</p><ul class="tips">${b[2].map(t => `<li>${t}</li>`).join('')}</ul></section>
 ${careHtml(life)}${traitForm()}
 ${r ? resultHtml(r, h) : ''}
 <section class="panel"><h2>${h ? '건강 체크 다시 하기' : '1분 건강 체크'}</h2><p>추천은 사주가 아니라 고른 특성과 여기 답한 내용으로만 정해요. 나이는 ${age}${S.cat.kind === 'met' ? '쯤으' : ''}로 볼게요.</p>
@@ -295,29 +295,31 @@ ${r ? resultHtml(r, h) : ''}
 <fieldset><legend>혹시 이런 증상이 있나요?</legend>${box('red', H.RED, h?.red)}</fieldset>
 <fieldset><legend>병원 정보</legend><label class="pick"><input type="checkbox" name="vet" ${h?.vet ? 'checked' : ''}><span>지병이 있거나, 약·처방식을 먹거나, 임신·수유 중이에요</span></label></fieldset>
 <button class="btn big">결과 보기</button></form><p class="fine">이 체크는 진단이 아니에요. 걱정되는 증상이 있으면 동물병원에 문의하세요. 사람용 영양제와 약은 ${W.pet}에게 주지 마세요.</p></section>
-${weightHtml()}${r && r.level !== 'ok' ? '' : extraHtml(h, r?.items)}`;
+${r && r.level !== 'ok' ? '' : extraHtml(h, r?.items)}`;
   }
   // 쿠팡 파트너스 대가성 문구: 첫 화면, 건강 탭 맨 위, 추천 상품 바로 위에 항상 보인다
   const adHtml = () => `<p class="ad">${esc(CFG.disclosure)}</p>`;
   const card = p => `<a class="prod" href="${esc(p.url)}" target="_blank" rel="sponsored noopener"><span class="ph"><img src="${esc(p.image)}" alt="" loading="lazy" decoding="async">${p.rocket ? '<b class="rocket">로켓배송</b>' : ''}</span><span class="pn">${esc(p.name)}</span><span class="go">쿠팡에서 보기</span></a>`;
-  const buyBtn = (url, partner, name) => `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener ${partner ? 'sponsored' : 'nofollow'}">쿠팡에서 ${partner ? '보기' : '검색하기'}${name ? ` · ${esc(name)}` : ''}</a>`;
-  const goodsHtml = ([p, l]) => `<article><h3>${p.name}</h3><p>${p.why}</p><p><b>고르는 법</b> ${p.pick}</p>${p.ev ? `<p><b>근거 수준</b> ${p.ev}</p>` : ''}${l.products.length ? `<div class="shelf">${l.products.map(card).join('')}</div>` : l.links.length ? `<div class="buys">${l.links.map(x => buyBtn(x.url, true, x.name)).join('')}</div>` : buyBtn(l.url, l.partner)}</article>`;
+  // 상품 사진이 없으면 종류를 나타낸 그림을 쓴다
+  const drawn = (id, p, x, i, partner) => `<a class="prod" href="${esc(x.url)}" target="_blank" rel="noopener ${partner ? 'sponsored' : 'nofollow'}"><span class="ph">${Goods.draw(id, x.name, i)}</span><span class="pn">${p.name}${x.name ? ` · ${esc(x.name)}` : ''}</span><span class="go">쿠팡에서 보기</span></a>`;
+  const goodsHtml = ([p, l, id]) => `<article><h3>${p.name}</h3><p>${p.why}</p><p><b>고르는 법</b> ${p.pick}</p>${p.ev ? `<p><b>근거 수준</b> ${p.ev}</p>` : ''}<div class="shelf">${l.products.length ? l.products.map(card).join('') : (l.links.length ? l.links : [{ name: '', url: l.url }]).map((x, i) => drawn(id, p, x, i, l.partner)).join('')}</div></article>`;
+  const DRAWN = '<p class="fine">그림은 상품 종류를 나타낸 것으로 실제 상품 사진이 아니에요. 생김새와 가격은 쿠팡에서 확인하세요.</p>';
   function extraHtml(h, used = []) {
     const cat = window.PRODUCT_CATALOG, mo = months(), ids = H.extras(CFG, cat, { months: mo, vet: h?.vet }).filter(i => !used.includes(i));
-    return ids.length ? `<section class="panel" id="extra"><h2>함께 쓰는 용품</h2><p class="fine">건강 체크 결과와 상관없이 골라 둔 용품이에요.</p>${adHtml()}<div class="goods">${ids.map(i => goodsHtml([H.PRODUCTS[i], H.offers(i, CFG, cat, mo)])).join('')}</div></section>` : '';
+    return ids.length ? `<section class="panel" id="extra"><h2>함께 쓰는 용품</h2><p class="fine">건강 체크 결과와 상관없이 골라 둔 용품이에요.</p>${adHtml()}<div class="goods">${ids.map(i => goodsHtml([H.PRODUCTS[i], H.offers(i, CFG, cat, mo), i])).join('')}</div>${DRAWN}</section>` : '';
   }
   function resultHtml(r, h) {
     if (r.level !== 'ok') {
       const u = r.level === 'urgent';
       return `<section class="panel red" id="result"><h2>${u ? '지금 바로 동물병원에 연락하세요' : '영양제보다 진료가 먼저예요'}</h2><ul class="tips">${r.red.map(x => `<li>${x[1]}</li>`).join('')}</ul><p>${u ? H.URGENT : '되도록 오늘이나 내일 안에 진료를 받아 주세요. 언제부터 그랬는지 적어 가면 도움이 돼요.'}</p><p>그래서 상품 추천은 보여 드리지 않았어요.</p></section>`;
     }
-    const cat = window.PRODUCT_CATALOG, goods = r.items.map(i => [H.PRODUCTS[i], H.offers(i, CFG, cat, months())]);
-    const shown = goods.some(g => g[1].products.length);
+    const cat = window.PRODUCT_CATALOG, goods = r.items.map(i => [H.PRODUCTS[i], H.offers(i, CFG, cat, months()), i]);
+    const shown = goods.some(g => g[1].products.length), drew = goods.some(g => !g[1].products.length);
     return `<section class="panel" id="result"><h2>${r.none ? '지금은 영양제가 꼭 필요하지 않아요' : `${esc(S.cat.name)}에게 맞춘 추천`}</h2><p class="fine">${h.at.replaceAll('-', '. ')} 체크 기준</p>${r.none ? '<p>완전사료를 잘 먹고 있다면 그대로 충분해요. 대신 생활용품 하나만 골라 봤어요.</p>' : ''}${r.notes.map(n => `<p class="note">${n}</p>`).join('')}
 ${adHtml()}
 <div class="goods">${goods.map(goodsHtml).join('')}</div>
 ${shown ? `<p class="fine">가격, 재고, 배송은 쿠팡에서 확인하세요.${cat.fetchedAt ? ` 상품 목록은 ${esc(cat.fetchedAt.replaceAll('-', '. '))} 기준이에요.` : ''}</p>` : ''}
-<p class="fine">${H.FINAL}</p></section>`;
+${drew ? DRAWN : ''}<p class="fine">${H.FINAL}</p></section>`;
   }
 
   /* ── 놀이 ── */
