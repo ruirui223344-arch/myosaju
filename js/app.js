@@ -286,8 +286,8 @@ ${c.tips.length ? `<h3>함께 알아 두세요</h3><ul class="tips">${c.tips.map
     const box = (n, list, sel) => list.map(([k, t]) => `<label class="pick"><input type="checkbox" name="${n}" value="${k}" ${sel?.includes(k) ? 'checked' : ''}><span>${t}</span></label>`).join('');
     const life = H.care(S.traits, { months: mo, body: h?.body, signs: h?.signs }), loss = H.weightChange(S.weights)?.level === 'vet';
     const r = h && H.evaluate({ ...h, months: mo, traits: S.traits, loss });
-    return `${weightHtml()}<section class="panel adTop">${adHtml()}</section><section class="panel yellow"><p>사주로 본 재미 체질</p><h1>${b[0]}</h1><p class="lead">${b[1]}</p><ul class="tips">${b[2].map(t => `<li>${t}</li>`).join('')}</ul></section>
-${careHtml(life)}${traitForm()}
+    return `<section class="panel yellow"><p>사주로 본 재미 체질</p><h1>${b[0]}</h1><p class="lead">${b[1]}</p><ul class="tips">${b[2].map(t => `<li>${t}</li>`).join('')}</ul></section>
+${weightHtml()}${careHtml(life)}${traitForm()}
 ${r ? resultHtml(r, h) : ''}
 <section class="panel"><h2>${h ? '건강 체크 다시 하기' : '1분 건강 체크'}</h2><p>추천은 사주가 아니라 고른 특성과 여기 답한 내용으로만 정해요. 나이는 ${age}${S.cat.kind === 'met' ? '쯤으' : ''}로 볼게요.</p>
 <form id="healthForm" class="form"><fieldset><legend>옆구리를 만져 보면</legend>${H.BODY.map(([k, t]) => `<label class="pick"><input type="radio" name="body" value="${k}" ${k === (h?.body || 'ok') ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
@@ -295,9 +295,9 @@ ${r ? resultHtml(r, h) : ''}
 <fieldset><legend>혹시 이런 증상이 있나요?</legend>${box('red', H.RED, h?.red)}</fieldset>
 <fieldset><legend>병원 정보</legend><label class="pick"><input type="checkbox" name="vet" ${h?.vet ? 'checked' : ''}><span>지병이 있거나, 약·처방식을 먹거나, 임신·수유 중이에요</span></label></fieldset>
 <button class="btn big">결과 보기</button></form><p class="fine">이 체크는 진단이 아니에요. 걱정되는 증상이 있으면 동물병원에 문의하세요. 사람용 영양제와 약은 ${W.pet}에게 주지 마세요.</p></section>
-${r && r.level !== 'ok' ? '' : extraHtml(h, r?.items)}`;
+${r && r.level !== 'ok' ? '' : extraHtml(h, r?.items)}<section class="panel adTop">${adHtml()}</section>`;
   }
-  // 쿠팡 파트너스 대가성 문구: 첫 화면, 건강 탭 맨 위, 추천 상품 바로 위에 항상 보인다
+  // 쿠팡 파트너스 대가성 문구: 첫 화면, 추천 상품 바로 위, 건강 탭 맨 아래에 항상 보인다
   const adHtml = () => `<p class="ad">${esc(CFG.disclosure)}</p>`;
   const card = p => `<a class="prod" href="${esc(p.url)}" target="_blank" rel="sponsored noopener"><span class="ph"><img src="${esc(p.image)}" alt="" loading="lazy" decoding="async">${p.rocket ? '<b class="rocket">로켓배송</b>' : ''}</span><span class="pn">${esc(p.name)}</span><span class="go">쿠팡에서 보기</span></a>`;
   // 상품 사진이 없으면 종류를 나타낸 그림을 쓴다
