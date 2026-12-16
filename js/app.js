@@ -164,7 +164,7 @@
   function findHtml() {
     const a = Finder.answers(findIn);
     return `<h2>나와 맞는 아이 찾기</h2><p>내 사주와 생활을 함께 보고 어울리는 품종을 골라 드려요.</p><form id="findForm" class="form" novalidate>
-<div class="two"><div><label for="f-me">내 생일(양력, 숫자 8자리)</label>${dateInput('f-me', 'date', findIn.date, '예: 19930821')}</div><div><label for="f-met">태어난 시각(몰라도 돼요)</label><input id="f-met" type="time" name="time" value="${esc(findIn.time || '')}"></div></div>
+<div class="two"><div><label for="f-me">내 생일(양력, 숫자 8자리)</label>${dateInput('f-me', 'date', findIn.date, '예: 19930821')}</div><div><label for="f-met">태어난 시간</label><select id="f-met" name="time">${Finder.TIMES.map(([v, t]) => `<option value="${v}" ${v === (findIn.time || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
 ${Finder.QS.map(([k, q, o]) => `<fieldset><legend>${q}</legend><div class="chips">${o.map(([v, t]) => `<label><input type="radio" name="${k}" value="${v}" ${a[k] === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`).join('')}
 <p id="findErr" class="err" role="alert"></p><button class="btn big">결과 보기</button></form><p class="fine">입력한 내용은 저장하지 않아요.</p><button class="link" data-act="close">닫기</button>`;
   }
