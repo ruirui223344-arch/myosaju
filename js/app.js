@@ -153,10 +153,35 @@
 <div id="metAge" ${c.kind === 'met' ? '' : 'hidden'}><label for="f-age">그때 나이(추정)</label><select id="f-age" name="metAge">${ages.map(([v, t]) => `<option value="${v}" ${v === (c.metAge ?? 9) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
 <p id="formErr" class="err" role="alert"></p><button class="btn big">${c.name ? '저장하기' : '사주 보고 키우기'}</button></form>`;
   }
-  function renderStart() {
+  function renderStart(c) {
     document.body.className = 'start'; delete document.body.dataset.tab; S = null; setKind();
     $('#app').innerHTML = `<section class="hero"><h1>묘한사주</h1><p>우리 아이 사주 보고, 매일 조금씩 같이 크기</p><img class="heroArt" src="img/hero.webp" alt="밤하늘 구름 위에서 손을 맞잡은 고양이와 강아지" width="900" height="900"></section>
-<section class="panel">${adHtml()}<h2>어떤 아이를 모셨나요?</h2>${formHtml()}<button class="link" data-act="sample">예시로 먼저 구경하기</button><button class="link" data-act="restore">백업 코드로 불러오기</button><p class="fine">입력한 내용은 이 기기에만 저장돼요. 사주와 운세는 재미로 봐 주세요.</p></section>`;
+<section class="panel">${adHtml()}${c ? `<h2 id="raise">${Art.breeds(c.sp)[c.fur].n}, 앱에서 먼저 키워 봐요</h2><p>이름만 지어 주면 돼요. 오늘을 가족이 된 날로 넣어 두었어요.</p><button class="link" data-act="find">다른 아이 찾아보기</button>` : `<button class="finder" data-act="find"><span class="duo">${Art.pet({ sp: 'cat', fur: 'cheese', mood: 'happy' })}${Art.pet({ sp: 'dog', fur: 'maltese', mood: 'happy' })}</span><span><b>나와 맞는 아이 찾기</b>아직 반려동물이 없다면 내 사주로 알아보세요</span></button><h2>어떤 아이를 모셨나요?</h2>`}${formHtml(c)}<button class="link" data-act="sample">예시로 먼저 구경하기</button><button class="link" data-act="restore">백업 코드로 불러오기</button><p class="fine">입력한 내용은 이 기기에만 저장돼요. 사주와 운세는 재미로 봐 주세요.</p></section>`;
+  }
+
+  /* ── 나와 맞는 아이 찾기: 반려동물이 없는 사람용. 입력한 생일은 저장하지 않는다 ── */
+  let found = null, findIn = {};
+  function findHtml() {
+    const a = Finder.answers(findIn);
+    return `<h2>나와 맞는 아이 찾기</h2><p>내 사주와 생활을 함께 보고 어울리는 품종을 골라 드려요.</p><form id="findForm" class="form" novalidate>
+<div class="two"><div><label for="f-me">내 생일(양력, 숫자 8자리)</label>${dateInput('f-me', 'date', findIn.date, '예: 19930821')}</div><div><label for="f-met">태어난 시각(몰라도 돼요)</label><input id="f-met" type="time" name="time" value="${esc(findIn.time || '')}"></div></div>
+${Finder.QS.map(([k, q, o]) => `<fieldset><legend>${q}</legend><div class="chips">${o.map(([v, t]) => `<label><input type="radio" name="${k}" value="${v}" ${a[k] === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`).join('')}
+<p id="findErr" class="err" role="alert"></p><button class="btn big">결과 보기</button></form><p class="fine">입력한 내용은 저장하지 않아요.</p><button class="link" data-act="close">닫기</button>`;
+  }
+  const breedName = x => Art.breeds(x.sp)[x.key].n, spName = sp => Reading.W[sp].pet;
+  function foundHtml(r) {
+    const c = r.chart, w = r.winner, st = Finder.ME[c.day.s >> 1];
+    const pick = (x, i) => `<article class="mate"><div class="mhead"><span class="mpic">${Art.pet({ sp: x.sp, fur: x.key, mood: 'happy' })}</span><div><b>${i + 1}위 ${breedName(x)}</b><span>${spName(x.sp)}</span></div><em>${x.score}<small>점</small></em></div>
+<p>${x.line}</p><ul class="tips">${x.why.map(t => `<li>${t}</li>`).join('')}</ul>${x.but.length ? `<p class="note"><b>지금 생활에서 걸리는 점</b><br>${x.but.join(' ')}</p>` : ''}<p><b>알아 두세요</b> ${x.care}</p>
+${S ? '' : `<button class="btn ghost" data-act="raise" data-k="${i}">앱에서 먼저 키워 보기</button>`}</article>`;
+    return `<h2>${w === 'both' ? '고양이와 강아지, 둘 다 잘 맞아요' : `${josa(spName(w), '이', '가')} 더 잘 맞아요`}</h2><div class="stats flat">${['cat', 'dog'].map(sp => bar(spName(sp), r.lean[sp], sp === 'cat' ? '#8f6ee6' : '#e8703f')).join('')}</div>
+<p>태어난 날의 기운은 <b>${EL[c.day.s >> 1]}(${EL_HANJA[c.day.s >> 1]})</b>이에요. ${st} ${EL[c.weak]} 기운은 ${c.count[c.weak] ? '적은' : '비어 있는'} 편이에요.</p>
+${r.wait ? '<p class="note">집을 오래 비우고 함께할 시간이 짧은 때예요. 지금 바로 데려오기보다 돌봐 줄 사람과 시간을 먼저 마련해 보세요.</p>' : ''}${r.allergy ? '<p class="note">알레르기가 전혀 없는 품종은 없어요. 데려오기 전에 여러 번 만나 보고 병원에서 검사도 받아 보세요.</p>' : ''}
+${r.top.map(pick).join('')}
+<h3>데려오기 전에</h3><ul class="tips"><li>10년 넘게 함께할 식구예요. 같이 사는 사람 모두와 먼저 이야기해 보세요.</li><li>밥값과 병원비를 매달 얼마나 쓸 수 있는지 적어 보세요.</li><li>같은 품종도 성격은 제각각이에요. 꼭 직접 만나 보세요.</li><li>보호소에서 가족을 기다리는 아이들도 있어요.</li></ul>
+<a class="btn ghost" href="https://www.animal.go.kr/" target="_blank" rel="noopener">국가동물보호정보시스템에서 보기</a>
+<p class="fine">점수에는 생활을 60%, 사주를 40% 담았어요. 사주는 재미로 봐 주세요.</p>
+<button class="btn big" data-act="findShare">결과 공유하기</button><button class="link" data-act="find">다시 해 보기</button><button class="link" data-act="close">닫기</button>`;
   }
 
   /* ── 틀 ── */
@@ -256,6 +281,7 @@
 ${S.mates.length < 5 ? `<form id="mateForm" class="form"><div class="seg"><label><input type="radio" name="sp" value="cat" ${sp === 'cat' ? 'checked' : ''}><span>고양이</span></label><label><input type="radio" name="sp" value="dog" ${sp === 'dog' ? 'checked' : ''}><span>강아지</span></label></div>
 <div class="two"><div><label for="f-mname">이름</label><input id="f-mname" name="name" maxlength="12" autocomplete="off" placeholder="예: 코코"></div><div><label for="f-mdate">생일(숫자 8자리)</label>${dateInput('f-mdate', 'date', '', '예: 20210301')}</div></div>
 <p id="mateErr" class="err" role="alert"></p><button class="btn">합사 궁합 보기</button></form>` : ''}</section>
+<section class="panel yellow"><h2>나와 맞는 아이 찾기</h2><p>아직 반려동물이 없는 가족이나 친구의 생일로 어울리는 고양이와 강아지를 찾아보세요.</p><button class="btn" data-act="find">찾아보기</button></section>
 <section class="panel paid" id="detail"><h2>자세한 풀이</h2>${open ? full : locked}</section>
 <section class="panel"><p class="fine">연주는 입춘, 월주는 절기를 기준으로 계산해요. ${S.cat.time ? '' : '시각을 몰라 시주는 빼고 풀이했어요. '}절기가 바뀌는 날에 태어났다면 시각에 따라 달라질 수 있어요. 사주 풀이는 재미로 봐 주세요.</p></section>`;
   }
@@ -360,13 +386,17 @@ ${drew ? DRAWN : ''}<p class="fine">${H.FINAL}</p></section>`;
     try { await navigator.clipboard.writeText(text); toast(ok); }
     catch { modal(`<h2>길게 눌러 복사하세요</h2><textarea id="copyText" readonly rows="7">${esc(text)}</textarea>${closeBtn('닫기')}`); }
   };
-  async function share() {
-    const f = Saju.daily(chartOf(), ymd(), seed()), R = REL[f.rel];
-    const text = `[묘한사주] ${S.cat.name}의 오늘은 '${R[0]}' ${f.score}점!\n${named(R[1][f.r('t') % 4])}`;
-    const url = location.protocol === 'https:' && window.top === window ? location.href.split('#')[0] : '';
+  const siteUrl = () => location.protocol === 'https:' && window.top === window ? location.href.split('#')[0] : '';
+  async function sendText(text, ok) {
+    const url = siteUrl();
     if (N.isNative) try { await N.share(text); return; } catch (e) { if (/cancel/i.test(e.message)) return; }
     if (navigator.share) try { await navigator.share(url ? { text, url } : { text }); return; } catch (e) { if (e.name === 'AbortError') return; }
-    copy(text + (url && '\n' + url), '운세를 복사했어요');
+    copy(text + (url && '\n' + url), ok);
+  }
+  function share() {
+    const f = Saju.daily(chartOf(), ymd(), seed()), R = REL[f.rel];
+    const text = `[묘한사주] ${S.cat.name}의 오늘은 '${R[0]}' ${f.score}점!\n${named(R[1][f.r('t') % 4])}`;
+    return sendText(text, '운세를 복사했어요');
   }
 
   /* ── 생김새 바꾸기 ── */
@@ -401,6 +431,9 @@ ${drew ? DRAWN : ''}<p class="fine">${H.FINAL}</p></section>`;
   const ACT = {
     sample() { S = normalize({ cat: { name: '나비', fur: 'calico', kind: 'birth', date: '2022-05-14', time: '07:30' }, traits: { sex: 'f', neuter: 'yes', breed: 'mix', hair: 'short', food: 'dry', home: 'in', family: 'one', active: 'low', mind: 'shy' } }); tab = 'home'; begin(); },
     close() { $('#modal').close(); },
+    find: () => modal(findHtml()),
+    findShare() { $('#modal').close(); return sendText(`[묘한사주] 나와 맞는 아이는?\n${found.top.map((x, i) => `${i + 1}위 ${breedName(x)} ${x.score}점`).join('\n')}`, '결과를 복사했어요'); },
+    raise(k) { const x = found.top[k]; $('#modal').close(); renderStart({ sp: x.sp, fur: x.key, kind: 'met', date: ymd(), metAge: 3 }); $('#raise').scrollIntoView(); },
     look() { modal(lookHtml(S.look)); },
     mateDel(k) { S.mates.splice(Number(k), 1); save(); renderView(); $('#mates').scrollIntoView(); },
     // 자세한 풀이 결제: 앱 결제 기능(N.purchase)이 있으면 그것으로, 없으면 준비 중 안내
@@ -505,6 +538,10 @@ ${drew ? DRAWN : ''}<p class="fine">${H.FINAL}</p></section>`;
       if (!traits.hair && hair) traits.hair = hair;
       S = normalize({ ...S, cat, traits, health: moved ? null : S?.health, weights: moved ? [] : S?.weights, look: moved ? {} : S?.look }); begin();
       if (renamed && S.remind.on) setReminder(true, S.remind.time); // 알림 문구의 이름 바꾸기
+    } else if (f.id === 'findForm') {
+      findIn = Object.fromEntries(d); const b = toIso(findIn.date);
+      if (!isDate(b) || b > ymd()) { $('#findErr').textContent = '생일을 19930821처럼 숫자 8자리로 입력해 주세요.'; $('#f-me').focus(); return; }
+      found = Finder.find(b, findIn.time, findIn); modal(foundHtml(found));
     } else if (f.id === 'lookForm') {
       S.look = readLook(f); save(); renderHome(); $('#modal').close(); toast('생김새를 바꿨어요');
     } else if (f.id === 'mateForm') {
@@ -521,7 +558,7 @@ ${drew ? DRAWN : ''}<p class="fine">${H.FINAL}</p></section>`;
       toast('특성을 저장했어요'); ($('#care') || $('#view')).scrollIntoView();
     } else if (f.id === 'weightForm') {
       const kg = Math.round(Number(d.get('kg')) * 100) / 100;
-      if (!(kg >= .1 && kg <= 20)) return;
+      if (!(kg >= .1 && kg <= H.MAX_KG)) return;
       S = normalize({ ...S, weights: [...S.weights.filter(w => w.d !== ymd()), { d: ymd(), kg }] }); save(); renderView();
       toast('몸무게를 기록했어요'); $('#weightForm').closest('section').scrollIntoView();
     } else if (f.id === 'healthForm') {

@@ -76,5 +76,5 @@ window.Saju = (() => {
     const fill = human.count[cat.weak] >= 2; // 고양이에게 부족한 기운을 집사가 채워 줌
     return { rel, hap, chung, fill, score: clamp([80, 86, 78, 72, 90][rel] + (hap ? 8 : 0) - (chung ? 8 : 0) + (fill ? 5 : 0), 60, 99) };
   }
-  return { chart, dayPillar, daily, match, hash, jdn, clamp };
+  return { chart, dayPillar, daily, match, relation, hash, jdn, clamp };
 })();
