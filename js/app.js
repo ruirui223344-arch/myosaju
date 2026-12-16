@@ -301,9 +301,14 @@ ${r && r.level !== 'ok' ? '' : extraHtml(h, r?.items)}<section class="panel adTo
   const adHtml = () => `<p class="ad">${esc(CFG.disclosure)}</p>`;
   const card = p => `<a class="prod" href="${esc(p.url)}" target="_blank" rel="sponsored noopener"><span class="ph"><img src="${esc(p.image)}" alt="" loading="lazy" decoding="async">${p.rocket ? '<b class="rocket">로켓배송</b>' : ''}</span><span class="pn">${esc(p.name)}</span><span class="go">쿠팡에서 보기</span></a>`;
   // 상품 사진이 없으면 종류를 나타낸 그림을 쓴다
-  const drawn = (id, p, x, i, partner) => `<a class="prod" href="${esc(x.url)}" target="_blank" rel="noopener ${partner ? 'sponsored' : 'nofollow'}"><span class="ph">${Goods.draw(id, x.name, i)}</span><span class="pn">${p.name}${x.name ? ` · ${esc(x.name)}` : ''}</span><span class="go">쿠팡에서 보기</span></a>`;
+  const drawn = (id, p, x, i, partner) => x.image ? `<a class="prod banner" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" referrerpolicy="unsafe-url"><img src="${esc(x.image)}" data-goods="${id}" data-i="${i}" width="120" height="240" alt="쿠팡에서 보기" loading="lazy" decoding="async"><span class="pn">${esc(x.name)}</span></a>` : `<a class="prod" href="${esc(x.url)}" target="_blank" rel="noopener ${partner ? 'sponsored' : 'nofollow'}"><span class="ph">${Goods.draw(id, x.name, i)}</span><span class="pn">${esc(x.name || p.name)}</span><span class="go">쿠팡에서 보기</span></a>`;
   const goodsHtml = ([p, l, id]) => `<article><h3>${p.name}</h3><p>${p.why}</p><p><b>고르는 법</b> ${p.pick}</p>${p.ev ? `<p><b>근거 수준</b> ${p.ev}</p>` : ''}<div class="shelf">${l.products.length ? l.products.map(card).join('') : (l.links.length ? l.links : [{ name: '', url: l.url }]).map((x, i) => drawn(id, p, x, i, l.partner)).join('')}</div></article>`;
-  const DRAWN = '<p class="fine">그림은 상품 종류를 나타낸 것으로 실제 상품 사진이 아니에요. 생김새와 가격은 쿠팡에서 확인하세요.</p>';
+  const DRAWN = '<p class="fine">사진이 없는 상품은 종류를 나타낸 그림으로 보여 드려요. 옵션, 가격, 재고는 쿠팡에서 확인하세요.</p>';
+  // 오프라인 등으로 쿠팡 이미지를 못 받으면 그림으로 바꾼다
+  document.addEventListener('error', e => {
+    const im = e.target;
+    if (im.dataset?.goods) im.outerHTML = `<span class="ph">${Goods.draw(im.dataset.goods, '', +im.dataset.i)}</span>`;
+  }, true);
   function extraHtml(h, used = []) {
     const cat = window.PRODUCT_CATALOG, mo = months(), ids = H.extras(CFG, cat, { months: mo, vet: h?.vet }).filter(i => !used.includes(i));
     return ids.length ? `<section class="panel" id="extra"><h2>함께 쓰는 용품</h2><p class="fine">건강 체크 결과와 상관없이 골라 둔 용품이에요.</p>${adHtml()}<div class="goods">${ids.map(i => goodsHtml([H.PRODUCTS[i], H.offers(i, CFG, cat, mo), i])).join('')}</div>${DRAWN}</section>` : '';

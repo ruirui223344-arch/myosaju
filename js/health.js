@@ -3,6 +3,7 @@
 window.Health = (() => {
   const isCoupang = s => { try { const u = new URL(s); return u.protocol === 'https:' && /(^|\.)coupang\.com$/.test(u.hostname); } catch { return false; } };
 
+  const isBanner = s => /^https:\/\/[\w-]+\.coupangcdn\.com\/image\/affiliate\/banner\/[\w@.]+$/.test(s || '');
   /* 체중 기록 [{d:'YYYY-MM-DD', kg}] 날짜순. 최근 90일 최고치와 비교 */
   function weightChange(log) {
     if (log.length < 2) return null;
@@ -49,11 +50,11 @@ window.Health = (() => {
       return { level: 'ok', red, none, notes, items: ids.slice(0, 5) };
     }
 
-    /* 설정값은 링크 하나이거나 [[버튼 이름, 링크, 나이?], ...]. months 를 주면 나이에 맞는 것만 남긴다 */
+    /* 설정값은 링크 하나이거나 [[이름, 링크, 이미지, 나이?], ...]. months 를 주면 나이에 맞는 것만 남긴다 */
     function links(id, config, months) {
       const own = config.partnerLinks?.[id], age = months === undefined ? '' : months < 12 ? 'young' : 'adult';
-      return (Array.isArray(own) ? own : [['', own]]).filter(([, url, only]) => isCoupang(url) && (!only || !age || only === age))
-        .map(([name, url]) => ({ name, url: new URL(url).href }));
+      return (Array.isArray(own) ? own : [['', own]]).filter(([, url, , only]) => isCoupang(url) && (!only || !age || only === age))
+        .map(([name, url, image]) => ({ name, url: new URL(url).href, image: isBanner(image) ? image : '' }));
     }
     function link(id, config, months) {
       const own = links(id, config, months)[0];
@@ -68,9 +69,9 @@ window.Health = (() => {
       ).slice(0, 3).map(p => ({ name: p.name.trim().slice(0, 80), image: p.image, url: p.url, rocket: p.rocket === true }));
       return list.length ? { products: list, partner: true } : { products: [], links: links(id, config, months), ...link(id, config, months) };
     }
-    /* 건강 체크와 상관없이 보여 주는 용품. 직접 넣은 링크나 받아 둔 상품이 있을 때만. 먹는 것(diet)은 한 살 전이거나 병원 관리 중이면 뺀다 */
+    /* 건강 체크와 상관없이 보여 주는 용품. 직접 넣은 링크나 받아 둔 상품이 있을 때만. 기능성 사료(diet)는 한 살 전과 병원 관리 중에, 주식 사료(food)는 병원 관리 중에 뺀다 */
     function extras(config, catalog, { months, vet }) {
-      return D.extra.filter(id => !(PRODUCTS[id].diet && (months < 12 || vet)) && offers(id, config, catalog, months).partner);
+      return D.extra.filter(id => !(PRODUCTS[id].diet && months < 12) && !((PRODUCTS[id].diet || PRODUCTS[id].food) && vet) && offers(id, config, catalog, months).partner);
     }
     return { RED, SIGNS, BODY, PRODUCTS, TRAITS, CARE, MAX_KG: D.maxKg, URGENT: D.urgent, FINAL: D.final, care, weightChange, evaluate, link, offers, extras };
   }
@@ -109,7 +110,7 @@ window.Health = (() => {
       hairball: { name: '헤어볼 케어 간식', sup: 1, q: '고양이 헤어볼 영양제', why: '삼킨 털의 배출을 도우려고 먹여요.', pick: '표시된 양만 주고, 빗질을 함께 해 주세요.', ev: '근거가 제한적' },
       calming: { name: '고양이 페로몬 디퓨저', q: '고양이 페로몬 디퓨저', why: '먹이지 않고 환경을 편하게 만드는 방법이에요.', pick: '고양이 전용 제품만. 일반 아로마 오일은 고양이에게 위험할 수 있어요.' },
       fountain: { name: '고양이 정수기', q: '고양이 정수기', why: '흐르는 물을 좋아하는 아이의 음수량을 늘려 줘요.', pick: '세척이 쉽고 소음이 작은 제품.' },
-      wetfood: { name: '주식용 습식 사료', q: '고양이 주식캔', why: '먹으면서 자연스럽게 수분을 채워요.', pick: "간식캔이 아니라 '완전사료' 표시가 있는 제품." },
+      wetfood: { name: '고양이 습식 사료', q: '고양이 주식캔', why: '먹으면서 자연스럽게 수분을 채워요.', pick: "'완전사료' 표시가 없으면 주식 대신 간식으로만, 하루 양의 10% 안에서 주세요." },
       brush: { name: '빗질용 브러시', q: '고양이 브러쉬 빗', why: '죽은 털을 먼저 걷어 내면 삼키는 털이 줄어요.', pick: '털 길이에 맞고 끝이 둥근 제품.' },
       dental: { name: '고양이 칫솔·치약', q: '고양이 칫솔 치약', why: '치석 예방의 기본은 양치예요.', pick: '고양이 전용 치약만. 사람 치약은 쓰면 안 돼요.' },
       feeder: { name: '퍼즐 급식기', q: '고양이 퍼즐 급식기', why: '천천히 먹으면서 움직임도 늘려요.', pick: '쉬운 난이도부터 시작하고 하루 급여량은 그대로.' },
@@ -180,7 +181,7 @@ window.Health = (() => {
 
   /* ── 강아지 ── 상품 id는 고양이와 겹치지 않게 d로 시작한다 */
   const dog = make({
-    maxKg: 90, wet: 'dwet', extra: ['dfood', 'dlaundry'], fallback: 'dnose', diet: ['dslow', 'dnose'],
+    maxKg: 90, wet: '', extra: ['dstaple', 'dfood', 'dlaundry'], fallback: 'dnose', diet: ['dslow', 'dnose'],
     urgent: '숨쉬기 힘들거나, 배가 부풀며 헛구역질하거나, 독성 음식을 먹은 경우는 몇 시간 안에 위험해질 수 있어요. 밤이라면 24시 동물병원을 찾아 주세요.',
     final: '영양제는 한 번에 한 가지만, 몸무게에 맞는 급여량으로 시작하세요. 완전사료를 먹는다면 종합비타민은 보통 따로 필요하지 않아요.',
     RED: [
@@ -211,10 +212,10 @@ window.Health = (() => {
       domega3: { name: '강아지용 오메가3', sup: 1, q: '강아지 오메가3', why: '피부와 털, 가려움 관리에 쓰는 성분이에요.', pick: 'EPA·DHA 함량과 몸무게별 급여량이 적힌 반려견 제품.', ev: '보조제 중 연구가 많은 편' },
       dprobiotic: { name: '강아지 유산균', sup: 1, q: '강아지 유산균', why: '변이 가끔 무를 때 시도해 보는 보조제예요.', pick: '균종과 균수를 표시한 반려견용 제품. 설사가 이어지면 병원이 먼저예요.', ev: '근거가 제한적' },
       djoint: { name: '강아지 관절 영양제', sup: 1, q: '강아지 관절 영양제', why: '슬개골, 고관절처럼 관절이 약한 아이들이 많이 먹어요.', pick: '글루코사민·초록입홍합 함량과 몸무게별 급여량이 적힌 제품. 절뚝이면 진료가 먼저예요.', ev: '연구 결과가 엇갈림' },
-      dwet: { name: '주식용 습식 사료', q: '강아지 주식캔', why: '먹으면서 수분을 채우고 입맛을 살려요.', pick: "간식캔이 아니라 '완전사료' 표시가 있는 제품." },
+      dstaple: { name: '강아지 주식 사료', food: 1, q: '오리젠 강아지 사료', why: '매일 먹는 밥이 건강의 기본이에요.', pick: '나이에 맞는 제품을 고르고, 일주일쯤 기존 사료와 섞어 바꿔 주세요. 열량이 높은 편이면 양을 저울로 재세요.' },
       dtear: { name: '눈물 자국 세정제', q: '강아지 눈물자국 세정제', why: '눈 밑 털이 젖어 변색되는 걸 줄여요.', pick: '눈에 들어가도 자극이 적은 반려견 전용 제품. 눈곱이 노랗거나 눈을 비비면 병원이 먼저예요.' },
       ddental: { name: '강아지 칫솔·치약', q: '강아지 칫솔 치약', why: '치석 예방의 기본은 매일 양치예요.', pick: '반려견 전용 치약만. 사람 치약의 자일리톨은 강아지에게 위험해요.' },
-      dchew: { name: '덴탈껌', q: '강아지 덴탈껌', why: '씹으면서 치태를 줄이는 보조 수단이에요.', pick: '몸무게에 맞는 크기로, 통째로 삼키지 않게 지켜봐 주세요. 양치를 대신하진 못해요.' },
+      dchew: { name: '덴탈껌', q: '강아지 덴탈껌', why: '씹으면서 치태를 줄이는 보조 수단이에요.', pick: '티니는 2~7kg 소형견용이에요. 몸무게에 맞는 크기로, 통째로 삼키지 않게 지켜봐 주세요. 양치를 대신하진 못해요.' },
       djointmat: { name: '미끄럼 방지 매트', q: '강아지 미끄럼방지 매트', why: '미끄러운 바닥은 슬개골과 허리에 부담을 줘요.', pick: '자주 다니는 길과 소파 앞에 깔고, 세탁이 쉬운 제품.' },
       dsteps: { name: '강아지 계단·슬로프', q: '강아지 계단 슬로프', why: '소파나 침대에서 뛰어내리는 충격을 줄여요.', pick: '경사가 완만하고 미끄럽지 않은 제품. 허리가 긴 견종은 슬로프가 좋아요.' },
       dnose: { name: '노즈워크 장난감', q: '강아지 노즈워크', why: '냄새 맡기는 짧은 시간에도 머리와 마음을 지치게 해 줘요.', pick: '쉬운 단계부터, 간식은 하루 양에서 덜어서 숨겨 주세요.' },
@@ -222,7 +223,7 @@ window.Health = (() => {
       dbrush: { name: '슬리커 브러시', q: '강아지 슬리커 브러쉬', why: '죽은 털과 엉킴을 풀어 피부를 숨 쉬게 해요.', pick: '털 길이에 맞고 끝이 둥근 핀. 곱슬 털은 일자 빗을 함께 쓰세요.' },
       dshampoo: { name: '저자극 강아지 샴푸', q: '강아지 저자극 샴푸', why: '피부가 예민한 아이의 목욕에 써요.', pick: '반려견 전용, 향이 약한 제품. 사람 샴푸는 피부를 상하게 해요.' },
       dear: { name: '강아지 귀 세정제', q: '강아지 귀세정제', why: '귀 안을 깨끗하게 유지해요.', pick: '면봉을 깊이 넣지 말고 겉만 닦아요. 냄새, 진물, 붉은 기가 있으면 병원이 먼저예요.' },
-      dfood: { name: '강아지 기능성 사료', diet: 1, q: '강아지 기능성 사료', why: '관절, 피부, 체중처럼 챙기고 싶은 점에 맞춰 나온 사료예요.', pick: "'완전사료' 표시와 대상 나이를 확인하고, 일주일쯤 기존 사료와 섞어 바꿔 주세요. 치료용 처방식을 대신하진 못해요." },
+      dfood: { name: '강아지 기능성 사료', diet: 1, q: '강아지 기능성 사료', why: '오메가3 함량을 높여 피부와 관절 관리를 돕도록 나온 사료예요.', pick: '대상 나이를 확인하고, 먹이기 전에 수의사와 상의하세요. 일주일쯤 기존 사료와 섞어 바꿔 주세요.' },
       dlaundry: { name: '펫 세탁세제·섬유유연제', q: '펫 세탁세제 섬유유연제', why: '담요, 방석, 옷에 밴 털과 냄새를 관리할 때 써요.', pick: '향이 약한 제품을 정량만 쓰고 충분히 헹궈 주세요. 세제와 유연제는 아이가 핥지 못하는 곳에 두세요.' },
     },
     BY_SIGN: {
