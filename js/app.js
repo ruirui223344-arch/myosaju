@@ -389,7 +389,7 @@ ${drew ? DRAWN : ''}<p class="fine">${H.FINAL}</p></section>`;
   const siteUrl = () => location.protocol === 'https:' && window.top === window ? location.href.split('#')[0] : '';
   async function sendText(text, ok) {
     const url = siteUrl();
-    if (N.isNative) try { await N.share(text); return; } catch (e) { if (/cancel/i.test(e.message)) return; }
+    if (N.isNative) try { await N.share(CFG.siteUrl ? `${text}\n${CFG.siteUrl}` : text); return; } catch (e) { if (/cancel/i.test(e.message)) return; }
     if (navigator.share) try { await navigator.share(url ? { text, url } : { text }); return; } catch (e) { if (e.name === 'AbortError') return; }
     copy(text + (url && '\n' + url), ok);
   }

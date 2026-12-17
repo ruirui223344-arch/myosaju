@@ -111,6 +111,8 @@ window.APP_CONFIG = {
   /* 자세한 사주 풀이 결제. sajuDetail = 스토어에 등록할 상품 ID, price = 화면에 보이는 값.
    * preview: true 이면 결제 기능이 없을 때 '개발용 미리보기' 버튼으로 풀이를 열 수 있어요. 스토어에 올리기 전에 꼭 false 로 바꾸세요. */
   pay: { sajuDetail: 'saju_detail', price: '1,000원', preview: false },
+  // 앱에서 공유할 때 글 끝에 붙는 공개 사이트 주소
+  siteUrl: 'https://ruirui223344-arch.github.io/myosaju/',
   // 쿠팡 파트너스 필수 문구. 안내된 문장 그대로 두세요
   disclosure: '* 이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.',
 };
